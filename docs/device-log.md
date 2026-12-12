@@ -13,6 +13,14 @@ After:    <new value>
 Revert:   <exact command>
 ```
 
+## 2026-12-12 — pushed a dashboard snapshot over LAN
+
+Firmware: AiMOR 6.0.78
+Command: uv run frame push dashboard.png (home-dashboard page rendered at 1280x800 by headless Chrome)
+Before: 4 test photos on the frame (unless the owner deleted them)
+After: dashboard.jpg added, 1920x1200, 212115 bytes; media-info and chunk acked OK
+Revert: delete it from the frame's photo list on the frame itself (no LAN delete command known)
+
 ## 2026-12-11 — overwrite/delete probes over LAN
 
 Firmware: AiMOR 6.0.78

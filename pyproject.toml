@@ -1,0 +1,18 @@
+[project]
+name = "frame"
+version = "0.1.0"
+description = "Push photos to an AiMOR (PF1007L) photo frame over its LAN protocol"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+frame = "frame.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.11.8,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "frame"
+module-root = "tools"

@@ -1,0 +1,15 @@
+dumps/
+backups/
+.venv/
+__pycache__/
+*.egg-info/
+.DS_Store
+
+*.pcap
+capture/*.pcap
+
+# private / local-only
+CLAUDE.md
+AGENTS.md
+.claude/
+config.toml

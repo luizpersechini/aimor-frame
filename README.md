@@ -1,10 +1,11 @@
 # aimor-frame
 
-Push photos from your computer to an AiMOR digital photo frame over your home Wi-Fi, without the
-phone app. Includes a written description of the frame's LAN protocol and a dependency-free Python
-client.
+Push photos and videos from your computer to an AiMOR digital photo frame over your home Wi-Fi,
+without the phone app. Includes a written description of the frame's LAN protocol and a
+dependency-free Python client.
 
-Tested on one PF1007L frame (AiMOR 6.0.78, firmware `...-PF1007L-321-OS-AIMOR.0.20260410`).
+Tested on two PF1007L frames: AiMOR 6.0.78 (firmware `...-PF1007L-321-OS-AIMOR.0.20260410`, photos)
+and AiMOR 6.2.14 (firmware `...-PF1007L-V10-1680.0.20260903`, photos and videos).
 Other AiMOR / eLink "moshare" frames probably speak the same protocol; reports welcome.
 
 Not affiliated with AiMOR or eLink. For use with a frame you own, logged in with your own account.
@@ -14,6 +15,7 @@ Not affiliated with AiMOR or eLink. For use with a frame you own, logged in with
 - Log in to the frame on TCP 8086 with your account's userId.
 - Push photos (JPEG; HEIC/PNG are converted on macOS). They're added to the frame's album and
   appear in its slideshow.
+- Push videos. They're converted with `ffmpeg` to H.264 at most 1280x800, and play in the slideshow.
 
 ## What doesn't
 
@@ -25,7 +27,8 @@ Not affiliated with AiMOR or eLink. For use with a frame you own, logged in with
 
 ## Setup
 
-Needs Python 3.11+ and [uv](https://docs.astral.sh/uv/). No other dependencies.
+Needs Python 3.11+ and [uv](https://docs.astral.sh/uv/). Sending videos also needs `ffmpeg`. No other
+dependencies.
 
 1. Install the AiMOR app and add the frame to your account (the app's "add device" flow).
    Until your account has added the frame, the frame rejects your login.
@@ -52,6 +55,7 @@ Treat the userId like a password: anyone on your network who has it can push to 
 ```
 uv run frame push photo.jpg more/*.heic       # add photos to the frame
 uv run frame push big.jpg --max-side 1280     # resize before sending
+uv run frame push clip.mov                    # convert a video and add it
 uv run frame discover --ip 192.168.1.50       # probe the frame's TCP ports
 ```
 

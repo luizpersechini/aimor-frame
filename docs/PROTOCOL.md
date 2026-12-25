@@ -125,4 +125,12 @@ Enums: eClient { NONE=0, MOBILE_ANDROID=1, MOBILE_IOS=2, DEVICE=3, SERVICE=4 }.
   is acked OK but changes nothing on screen. Media-info "[]" is rejected with INVALID_DATA (11).
   The phone app has no photo-delete call at all (LAN or cloud); deletes happen on the frame.
 - Still open: control command payloads (volume, light, sleep, remote; these go through the cloud
-  path in the app, NettyManager); multi-chunk (>1 MiB) uploads not yet exercised live.
+  path in the app, NettyManager).
+
+## Videos and multi-chunk uploads (live, 2026-12-25, AiMOR 6.2.14)
+
+- A video is pushed exactly like a photo, with MediaInfo `type`=2, `duration` in seconds (decimals
+  allowed), and the video's own `width`/`height`. The frame makes its own preview image.
+- A 2.5 MB MP4 went in three chunks, each acked with errorCode=1, and was stored at its full size.
+- Converted clips play in the slideshow. A portrait clip is centred, with the sides filled by a blur.
+- Tested format: H.264 Main profile, yuv420p, 30 fps, AAC 44.1 kHz stereo, MP4 with the index at the front.

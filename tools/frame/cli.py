@@ -171,6 +171,44 @@ def _as_jpeg(path: Path, max_side: int) -> bytes:
         return out.read_bytes()
 
 
+VIDEO_SUFFIXES = {".mp4", ".mov", ".m4v", ".mkv", ".avi", ".webm"}
+
+
+def _as_mp4(path: Path) -> tuple[bytes, int, int, float]:
+    """(MP4 bytes, width, height, seconds) for a video, converted with `ffmpeg` to what the
+    frame plays: H.264 at most 1280x800 and 30 fps, AAC audio, no metadata (GPS, dates)."""
+    import json
+    import shutil
+    import subprocess
+    import tempfile
+
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        raise LookupError(f"{path.name}: sending a video needs `ffmpeg` installed")
+    # Fit inside the screen without enlarging; H.264 needs even sides.
+    fit = (
+        "scale='min(1280,iw)':'min(800,ih)'"
+        ":force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1"
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "out.mp4"
+        cmd = ["ffmpeg", "-v", "error", "-nostdin", "-i", str(path.resolve())]
+        cmd += ["-map", "0:v:0", "-map", "0:a:0?", "-vf", fit, "-fpsmax", "30"]
+        cmd += ["-c:v", "libx264", "-profile:v", "main", "-pix_fmt", "yuv420p"]
+        cmd += ["-crf", "21", "-maxrate", "6M", "-bufsize", "12M"]
+        cmd += ["-c:a", "aac", "-ar", "44100", "-ac", "2"]
+        cmd += ["-map_metadata", "-1", "-movflags", "+faststart", str(out)]
+        done = subprocess.run(cmd, capture_output=True, text=True)
+        if done.returncode:
+            reason = (done.stderr.strip().splitlines() or ["unknown error"])[-1]
+            raise LookupError(f"{path.name}: ffmpeg could not convert it: {reason}")
+        probe = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-of", "json"]
+        probe += ["-show_entries", "stream=width,height:format=duration", str(out)]
+        info = json.loads(subprocess.run(probe, check=True, capture_output=True).stdout)
+        video = info["streams"][0]
+        seconds = round(float(info["format"]["duration"]), 1)
+        return out.read_bytes(), video["width"], video["height"], seconds
+
+
 def cmd_push(args: argparse.Namespace) -> int:
     local = _local()
     ip = args.ip or local.get("frame_ip")
@@ -182,15 +220,27 @@ def cmd_push(args: argparse.Namespace) -> int:
         )
     failed = 0
     for path in map(Path, args.files):
-        data = _as_jpeg(path, args.max_side)
-        name = path.stem + ".jpg"
+        is_video = path.suffix.lower() in VIDEO_SUFFIXES
+        if is_video:
+            data, width, height, seconds = _as_mp4(path)
+            name = path.stem + ".mp4"
+        else:
+            data = _as_jpeg(path, args.max_side)
+            name = path.stem + ".jpg"
         client = wifi.FrameClient(ip, timeout=10).connect()
         try:
             if not client.login_ok(user_id):
                 raise LookupError(
                     "frame refused the login: is this account bound to the frame in the AiMOR app?"
                 )
-            ok = client.push_photo(data, name, log=lambda m: print(f"  {m}"))
+
+            def log(m):
+                print(f"  {m}")
+
+            if is_video:
+                ok = client.push_video(data, name, width, height, seconds, log=log)
+            else:
+                ok = client.push_photo(data, name, log=log)
         finally:
             client.close()
         print(
@@ -203,7 +253,7 @@ def cmd_push(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="frame",
-        description="Inspect a PF1007L (AiMOR) photo frame and push photos to it over Wi-Fi.",
+        description="Inspect a PF1007L (AiMOR) photo frame and push photos and videos to it over Wi-Fi.",
     )
     parser.add_argument(
         "-s", "--serial", help="adb serial (default: the only attached device)"
@@ -258,9 +308,14 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=cmd_shot)
 
     p = sub.add_parser(
-        "push", help="push photos to the frame over Wi-Fi (adds them to its album)"
+        "push",
+        help="push photos and videos to the frame over Wi-Fi (adds them to its album)",
     )
-    p.add_argument("files", nargs="+", help="image files (JPEG, HEIC, PNG...)")
+    p.add_argument(
+        "files",
+        nargs="+",
+        help="image files (JPEG, HEIC, PNG...) or videos (MP4, MOV...)",
+    )
     p.add_argument("--ip", help="frame IP (default: dumps/auth.json or FRAME_IP)")
     p.add_argument(
         "--user", help="AiMOR userId (default: dumps/auth.json or FRAME_USER_ID)"
@@ -269,7 +324,7 @@ def main(argv: list[str] | None = None) -> int:
         "--max-side",
         type=int,
         default=1920,
-        help="resize so the longest side fits (default 1920)",
+        help="resize photos so the longest side fits (default 1920); videos always fit 1280x800",
     )
     p.set_defaults(func=cmd_push)
 

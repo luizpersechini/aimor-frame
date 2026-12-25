@@ -187,6 +187,10 @@ def jpeg_size(data: bytes):
 
 CHUNK = 1048576  # NETTY_SPLIT_SIZE in the app
 
+# MediaInfo "type"
+MEDIA_PICTURE = 1
+MEDIA_VIDEO = 2
+
 
 class FrameClient:
     def __init__(self, ip: str, port: int = 8086, timeout: float = 5.0):
@@ -251,17 +255,46 @@ class FrameClient:
     def push_photo(
         self, data: bytes, filename: str, log=print, addtime: int | None = None
     ) -> bool:
-        """Upload one JPEG the way the app's WifiTasksHandler does:
+        """Upload one JPEG. See _push_media."""
+        w, h = jpeg_size(data)
+        return self._push_media(data, filename, MEDIA_PICTURE, w, h, 0, log, addtime)
+
+    def push_video(
+        self,
+        data: bytes,
+        filename: str,
+        width: int,
+        height: int,
+        duration: float,
+        log=print,
+        addtime: int | None = None,
+    ) -> bool:
+        """Upload one MP4 (H.264 video, AAC audio). `duration` is in seconds. See _push_media."""
+        return self._push_media(
+            data, filename, MEDIA_VIDEO, width, height, duration, log, addtime
+        )
+
+    def _push_media(
+        self,
+        data: bytes,
+        filename: str,
+        media_type: int,
+        w: int,
+        h: int,
+        duration: float,
+        log,
+        addtime: int | None,
+    ) -> bool:
+        """Upload one file the way the app's WifiTasksHandler does:
         media-info JSON (110028) -> 1 MB DirectUploadFile chunks (110027), each acked with errorCode=1."""
         import json
 
-        w, h = jpeg_size(data)
         info = [
             {
                 "addtime": addtime if addtime is not None else int(time.time() * 1000),
                 "centerX": 0.5,
                 "centerY": 0.5,
-                "duration": 0,
+                "duration": duration,
                 "filename": filename,
                 "height": h,
                 "index": 0,
@@ -272,7 +305,7 @@ class FrameClient:
                 "sizeByte": len(data),
                 "sizeMB": len(data) / 1024 / 1024,
                 "title": "",
-                "type": 1,  # MediaType.PICTURE
+                "type": media_type,
                 "width": w,
                 "x": -1.0,
                 "y": -1.0,
